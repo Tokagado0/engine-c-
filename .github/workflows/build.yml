@@ -1,0 +1,38 @@
+name: Build APK
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Instalar workload Android
+        run: dotnet workload install android
+      - name: Instalar Android SDK (plataforma/build-tools)
+        run: dotnet build AndroidEngine.csproj -t:InstallAndroidDependencies -f net8.0-android "-p:AndroidSdkDirectory=$HOME/android-sdk" -p:AcceptAndroidSDKLicenses=true
+      - name: Compilar APK
+        run: dotnet build AndroidEngine.csproj -c Release -f net8.0-android -t:SignAndroidPackage "-p:AndroidSdkDirectory=$HOME/android-sdk" -p:AcceptAndroidSDKLicenses=true
+      - name: Localizar APK
+        run: find bin -name "*.apk"
+      - name: Publicar APK em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          files: bin/Release/net8.0-android/*-Signed.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: bin/Release/net8.0-android/*-Signed.apk
+          
